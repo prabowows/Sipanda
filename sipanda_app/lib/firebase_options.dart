@@ -18,28 +18,29 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyA_placeholder_key_sipanda_semarang',
-    appId: '1:473127137460:web:sipanda_semarang_app',
+    apiKey: 'AIzaSyAmPg5kvO-PDonAt0KDTCqJxiMA_gg49g4',
+    appId: '1:473127137460:web:bc064a75d2f3dde61ee7e1',
     messagingSenderId: '473127137460',
     projectId: 'sipanda-semarang',
     authDomain: 'sipanda-semarang.firebaseapp.com',
-    storageBucket: 'sipanda-semarang.appspot.com',
+    storageBucket: 'sipanda-semarang.firebasestorage.app',
+    measurementId: 'G-6582JMH485',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyA_placeholder_key_sipanda_semarang',
-    appId: '1:473127137460:android:sipanda_semarang_app',
+    apiKey: 'AIzaSyAmPg5kvO-PDonAt0KDTCqJxiMA_gg49g4',
+    appId: '1:473127137460:web:bc064a75d2f3dde61ee7e1',
     messagingSenderId: '473127137460',
     projectId: 'sipanda-semarang',
-    storageBucket: 'sipanda-semarang.appspot.com',
+    storageBucket: 'sipanda-semarang.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyA_placeholder_key_sipanda_semarang',
-    appId: '1:473127137460:ios:sipanda_semarang_app',
+    apiKey: 'AIzaSyAmPg5kvO-PDonAt0KDTCqJxiMA_gg49g4',
+    appId: '1:473127137460:web:bc064a75d2f3dde61ee7e1',
     messagingSenderId: '473127137460',
     projectId: 'sipanda-semarang',
-    storageBucket: 'sipanda-semarang.appspot.com',
+    storageBucket: 'sipanda-semarang.firebasestorage.app',
     iosBundleId: 'com.sipanda.semarang',
   );
 }
