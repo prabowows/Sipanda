@@ -1333,42 +1333,49 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                     const SizedBox(height: 10),
 
                     // Preset buttons
-                    Row(
-                      children: [
-                        _presetChip(
-                          label: 'Hari Ini',
-                          isSelected: selectedRange.duration.inDays == 0 &&
-                              selectedRange.end.day == DateTime.now().day,
-                          onTap: () {
-                            setDialogState(() {
-                              final now = DateTime.now();
-                              selectedRange = DateTimeRange(start: now, end: now);
-                            });
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        _presetChip(
-                          label: '7 Hari',
-                          isSelected: selectedRange.duration.inDays == 7,
-                          onTap: () {
-                            setDialogState(() {
-                              final now = DateTime.now();
-                              selectedRange = DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now);
-                            });
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        _presetChip(
-                          label: '30 Hari',
-                          isSelected: selectedRange.duration.inDays == 30,
-                          onTap: () {
-                            setDialogState(() {
-                              final now = DateTime.now();
-                              selectedRange = DateTimeRange(start: now.subtract(const Duration(days: 30)), end: now);
-                            });
-                          },
-                        ),
-                      ],
+                    Builder(
+                      builder: (_) {
+                        final now = DateTime.now();
+                        final endsToday = selectedRange.end.year == now.year &&
+                            selectedRange.end.month == now.month &&
+                            selectedRange.end.day == now.day;
+                        return Row(
+                          children: [
+                            _presetChip(
+                              label: 'Hari Ini',
+                              isSelected: endsToday && selectedRange.duration.inDays == 0,
+                              onTap: () {
+                                setDialogState(() {
+                                  final today = DateTime.now();
+                                  selectedRange = DateTimeRange(start: today, end: today);
+                                });
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            _presetChip(
+                              label: '7 Hari',
+                              isSelected: endsToday && selectedRange.duration.inDays == 7,
+                              onTap: () {
+                                setDialogState(() {
+                                  final today = DateTime.now();
+                                  selectedRange = DateTimeRange(start: today.subtract(const Duration(days: 7)), end: today);
+                                });
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            _presetChip(
+                              label: '30 Hari',
+                              isSelected: endsToday && selectedRange.duration.inDays == 30,
+                              onTap: () {
+                                setDialogState(() {
+                                  final today = DateTime.now();
+                                  selectedRange = DateTimeRange(start: today.subtract(const Duration(days: 30)), end: today);
+                                });
+                              },
+                            ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 14),
 
@@ -1480,19 +1487,14 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                                   });
 
                                   try {
-                                    // 1. Fetch History from DB for this range with a 3s timeout
-                                    List<DistrictHistoryData> historyLogs = [];
-                                    try {
-                                      historyLogs = await _dbService
-                                          .getDistrictHistoryByDateRange(
-                                            docId,
-                                            startDate: selectedRange.start,
-                                            endDate: selectedRange.end,
-                                          )
-                                          .timeout(const Duration(seconds: 3), onTimeout: () => []);
-                                    } catch (err) {
-                                      debugPrint("History range fetch fallback: $err");
-                                    }
+                                    // 1. Fetch History from DB for this range (30s timeout for multi-week custom ranges)
+                                    final historyLogs = await _dbService
+                                        .getDistrictHistoryByDateRange(
+                                          docId,
+                                          startDate: selectedRange.start,
+                                          endDate: selectedRange.end,
+                                        )
+                                        .timeout(const Duration(seconds: 30));
 
                                     // 2. Get forecast logs
                                     final forecastLogs = BmkgService.getHistoryForecast(rawKecamatan);
@@ -1516,7 +1518,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                                               const SizedBox(width: 12),
                                               Expanded(
                                                 child: Text(
-                                                  'Laporan Excel Kecamatan $displayKecamatan berhasil diunduh (${filePath ?? "SiPanda_Cuaca.xlsx"})!',
+                                                  'Laporan Excel Kecamatan $displayKecamatan berhasil diunduh (${historyLogs.length} rekaman • ${filePath ?? "SiPanda_Cuaca.xlsx"})!',
                                                   style: const TextStyle(fontWeight: FontWeight.bold),
                                                 ),
                                               ),

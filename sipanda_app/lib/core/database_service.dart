@@ -368,49 +368,95 @@ class DatabaseService {
     String districtId, {
     required DateTime startDate,
     required DateTime endDate,
-    int limit = 500,
+    int? limit,
   }) async {
-    List<DistrictHistoryData> list = [];
-    final start = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
-    final end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999);
+    final normalizedStart = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
+    final normalizedEnd = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999);
+    final start = normalizedStart.isBefore(normalizedEnd) ? normalizedStart : normalizedEnd;
+    final end = normalizedStart.isBefore(normalizedEnd) ? normalizedEnd : normalizedStart;
 
     if (_db != null) {
       try {
-        final snapshot = await _db!
+        Query<Map<String, dynamic>> query = _db!
             .collection('districts')
             .doc(districtId)
             .collection('history')
-            .orderBy('timestamp', descending: true)
-            .limit(limit)
-            .get();
+            .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+            .where('timestamp', isLessThanOrEqualTo: Timestamp.fromDate(end))
+            .orderBy('timestamp', descending: false);
 
-        if (snapshot.docs.isNotEmpty) {
-          final all = snapshot.docs
-              .map((doc) => DistrictHistoryData.fromFirestore(doc.data(), doc.id))
-              .toList();
-          return all.where((item) =>
-            item.timestamp.isAfter(start.subtract(const Duration(seconds: 1))) &&
-            item.timestamp.isBefore(end.add(const Duration(seconds: 1)))
-          ).toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+        if (limit != null) {
+          query = query.limit(limit);
         }
+
+        final snapshot = await query.get();
+        return snapshot.docs
+            .map((doc) => DistrictHistoryData.fromFirestore(doc.data(), doc.id))
+            .toList();
       } catch (e) {
         debugPrint("Firestore range fetch error: $e");
       }
     }
 
-    // Fallback via REST API
+    // Fallback via Firestore REST API (:runQuery with server-side timestamp range filter)
+    List<DistrictHistoryData> list = [];
     try {
-      final url = 'https://firestore.googleapis.com/v1/projects/sipanda-semarang/databases/(default)/documents/districts/$districtId/history?pageSize=100';
-      final res = await http.get(Uri.parse(url));
+      final url =
+          'https://firestore.googleapis.com/v1/projects/sipanda-semarang/databases/(default)/documents/districts/$districtId:runQuery';
+      final Map<String, dynamic> structuredQuery = {
+        'from': [
+          {'collectionId': 'history'}
+        ],
+        'where': {
+          'compositeFilter': {
+            'op': 'AND',
+            'filters': [
+              {
+                'fieldFilter': {
+                  'field': {'fieldPath': 'timestamp'},
+                  'op': 'GREATER_THAN_OR_EQUAL',
+                  'value': {'timestampValue': start.toUtc().toIso8601String()},
+                }
+              },
+              {
+                'fieldFilter': {
+                  'field': {'fieldPath': 'timestamp'},
+                  'op': 'LESS_THAN_OR_EQUAL',
+                  'value': {'timestampValue': end.toUtc().toIso8601String()},
+                }
+              },
+            ],
+          }
+        },
+        'orderBy': [
+          {
+            'field': {'fieldPath': 'timestamp'},
+            'direction': 'ASCENDING',
+          }
+        ],
+      };
+
+      if (limit != null) {
+        structuredQuery['limit'] = limit;
+      }
+
+      final res = await http.post(
+        Uri.parse(url),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'structuredQuery': structuredQuery}),
+      );
+
       if (res.statusCode == 200) {
-        final json = jsonDecode(res.body);
-        if (json['documents'] != null) {
-          for (var doc in json['documents']) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is List) {
+          for (var entry in decoded) {
+            final doc = entry['document'];
+            if (doc == null) continue;
             final nameParts = (doc['name'] as String).split('/');
             final docId = nameParts.last;
             final fields = doc['fields'] ?? {};
 
-            Map<String, dynamic> rawMap = {
+            final Map<String, dynamic> rawMap = {
               'timestamp': fields['timestamp']?['timestampValue'] ?? DateTime.now().toIso8601String(),
               'rainfall': _parseNum(fields['rainfall'], 0),
               'temp': _parseNum(fields['temp'], 28),
@@ -420,11 +466,7 @@ class DatabaseService {
               'weather_desc': fields['weather_desc']?['stringValue'] ?? 'Cerah',
             };
 
-            final item = DistrictHistoryData.fromFirestore(rawMap, docId);
-            if (item.timestamp.isAfter(start.subtract(const Duration(seconds: 1))) &&
-                item.timestamp.isBefore(end.add(const Duration(seconds: 1)))) {
-              list.add(item);
-            }
+            list.add(DistrictHistoryData.fromFirestore(rawMap, docId));
           }
           list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
           return list;

@@ -88,9 +88,9 @@ class DistrictHistoryData {
 
     DateTime parseTime(dynamic raw) {
       if (raw == null) return DateTime.now();
-      if (raw is String) return DateTime.tryParse(raw) ?? DateTime.now();
+      if (raw is String) return DateTime.tryParse(raw)?.toLocal() ?? DateTime.now();
       try {
-        return raw.toDate();
+        return (raw.toDate() as DateTime).toLocal();
       } catch (_) {
         return DateTime.now();
       }
@@ -149,9 +149,9 @@ class DistrictData {
 
     DateTime parseTime(dynamic raw) {
       if (raw == null) return DateTime.now();
-      if (raw is String) return DateTime.tryParse(raw) ?? DateTime.now();
+      if (raw is String) return DateTime.tryParse(raw)?.toLocal() ?? DateTime.now();
       try {
-        return raw.toDate();
+        return (raw.toDate() as DateTime).toLocal();
       } catch (_) {
         return DateTime.now();
       }
